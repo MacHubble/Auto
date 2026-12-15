@@ -219,6 +219,61 @@
     background: var(--card); border-radius: 16px; padding: 14px 16px; margin-bottom: 10px;
     border: 1px solid var(--border);
   }
+  .item-card.urgent-expired, .revisione-box.urgent-expired {
+    background: linear-gradient(180deg, #fff5f5 0%, #fee2e2 100%) !important;
+    border: 2px solid #dc2626 !important;
+    box-shadow: 0 4px 16px rgba(220, 38, 38, 0.16) !important;
+  }
+  .urgent-banner {
+    background: #dc2626;
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    padding: 5px 10px;
+    border-radius: 8px;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .urgent-summary-alert {
+    background: #fef2f2;
+    border: 2px solid #ef4444;
+    border-radius: 16px;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #991b1b;
+    font-size: 13px;
+    font-weight: 700;
+    box-shadow: 0 3px 12px rgba(239, 68, 68, 0.12);
+  }
+  .next-works-box {
+    margin-top: 10px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 11px;
+    padding: 8px 10px;
+  }
+  .urgent-expired .next-works-box {
+    background: rgba(255,255,255,0.85);
+    border-color: #fca5a5;
+  }
+  .next-works-label {
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--primary);
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
   .item-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
   .item-title { font-weight: 700; font-size: 15px; margin: 0 0 3px; }
   .item-meta { font-size: 12.5px; color: var(--muted); }
@@ -508,6 +563,10 @@
           <label>Oppure a Km</label>
           <input type="number" id="dl-km" placeholder="Es. 80000" min="0">
         </div>
+      </div>
+      <div class="form-group" id="dl-next-works-group">
+        <label>Prossimi lavori da fare</label>
+        <textarea id="dl-next-works" rows="2" placeholder="Es. Cambio olio 5W30, filtro olio, filtro aria, filtro abitacolo, controllo pastiglie..."></textarea>
       </div>
       <div class="form-group">
         <label>Note</label>
@@ -1462,9 +1521,10 @@ function renderBolloBlock(car) {
   const txtColor = isBad ? 'var(--bad-txt)' : (isWarn ? 'var(--warn-txt)' : 'var(--primary)');
 
   return `
-    <div class="revisione-box">
+    <div class="revisione-box ${isBad ? 'urgent-expired' : ''}">
+      ${isBad ? `<div class="urgent-banner">🚨 Scaduto — Da fare prima possibile</div>` : ''}
       <div class="revisione-header">
-        <div class="revisione-title">🧾 BOLLO</div>
+        <div class="revisione-title" style="${isBad ? 'color:#b91c1c;' : ''}">🧾 BOLLO</div>
         <span class="badge badge-${st.level}">${st.text}</span>
       </div>
       <div class="rev-subrow" style="background:${rowBg}; border-color:${rowBorder};">
@@ -1524,10 +1584,12 @@ function renderRCABlock(car) {
     `;
   }
 
+  const isRcaBad = rca && !rca.isAttiva;
   return `
-    <div class="revisione-box">
+    <div class="revisione-box ${isRcaBad ? 'urgent-expired' : ''}">
+      ${isRcaBad ? `<div class="urgent-banner">🚨 Scaduta — Da fare prima possibile</div>` : ''}
       <div class="revisione-header">
-        <div class="revisione-title">📄 RCA</div>
+        <div class="revisione-title" style="${isRcaBad ? 'color:#b91c1c;' : ''}">📄 RCA</div>
         ${badgeHtml}
       </div>
       ${expiryHighlightHtml}
@@ -1596,10 +1658,12 @@ function renderRevisioneBlock(car) {
     ? `<button type="button" class="btn btn-primary btn-sm" style="width:100%;" onclick="openCertModal()">👁️ Visualizza certificato</button>`
     : `<button type="button" class="btn btn-secondary btn-sm" style="width:100%;" onclick="document.getElementById('rev-cert-file').click()">📎 Carica certificato (PDF / Foto)</button>`;
 
+  const isRevBad = activeStatus.level === 'bad';
   return `
-    <div class="revisione-box">
+    <div class="revisione-box ${isRevBad ? 'urgent-expired' : ''}">
+      ${isRevBad ? `<div class="urgent-banner">🚨 Scaduta — Da fare prima possibile</div>` : ''}
       <div class="revisione-header">
-        <div class="revisione-title">🛡️ REVISIONE</div>
+        <div class="revisione-title" style="${isRevBad ? 'color:#b91c1c;' : ''}">🛡️ REVISIONE</div>
         <span class="badge badge-${activeStatus.level}">${activeStatus.text}</span>
       </div>
       <div style="font-size:11.5px; color:var(--muted); margin-bottom:4px;">
@@ -1882,24 +1946,77 @@ function render() {
     `;
 
     if (state.activeTab === 'deadlines') {
+      const revCheck = computeItalianRevisione(car);
+      const rcaCheck = computeRCAStatus(car);
+      const bolloCheck = computeBolloStatus(car);
+      let expiredItemsNames = [];
+      if (revCheck && revCheck.activeTargetISO && getDeadlineStatus({ date: revCheck.activeTargetISO }, car.km).level === 'bad') {
+        expiredItemsNames.push('Revisione');
+      }
+      if (rcaCheck && !rcaCheck.isAttiva) {
+        expiredItemsNames.push('RCA');
+      }
+      if (bolloCheck && bolloCheck.expiryISO && getDeadlineStatus({ date: bolloCheck.expiryISO }, car.km).level === 'bad') {
+        expiredItemsNames.push('Bollo');
+      }
+      (car.deadlines || []).forEach(dl => {
+        if (getDeadlineStatus(dl, car.km).level === 'bad') {
+          expiredItemsNames.push(dl.title);
+        }
+      });
+
       html += `
         <div class="section-head">
           <h3>Scadenze & Controlli</h3>
           <button class="btn btn-primary btn-sm" onclick="openDeadlineModal()">+ Scadenza</button>
         </div>
+      `;
+
+      if (expiredItemsNames.length > 0) {
+        html += `
+          <div class="urgent-summary-alert">
+            <span style="font-size:20px; flex-shrink:0;">🚨</span>
+            <div>
+              <div style="font-size:13.5px; font-weight:900; text-transform:uppercase; letter-spacing:0.2px;">Attenzione: scadenze da fare prima possibile!</div>
+              <div style="font-size:12px; font-weight:600; margin-top:2px; color:#b91c1c;">Scadute: ${expiredItemsNames.map(escapeHtml).join(', ')}</div>
+            </div>
+          </div>
+        `;
+      }
+
+      html += `
         ${renderRevisioneBlock(car)}
         ${renderRCABlock(car)}
         ${renderBolloBlock(car)}
       `;
       if (car.deadlines && car.deadlines.length > 0) {
-        html += car.deadlines.map(dl => {
+        const rankMap = { bad: 0, warn: 1, ok: 2 };
+        const sortedDeadlines = [...car.deadlines].sort((a, b) => {
+          const sa = getDeadlineStatus(a, car.km).level;
+          const sb = getDeadlineStatus(b, car.km).level;
+          return (rankMap[sa] ?? 2) - (rankMap[sb] ?? 2);
+        });
+
+        html += sortedDeadlines.map(dl => {
           const st = getDeadlineStatus(dl, car.km);
+          const isBad = st.level === 'bad';
+          const isTagliando = (dl.title || '').toLowerCase().includes('tagliando');
+          const nextWorksHtml = (isTagliando || dl.nextWorks) ? `
+            <div class="next-works-box">
+              <div class="next-works-label">🔧 Prossimi lavori da fare</div>
+              <textarea rows="2" placeholder="Scrivi i prossimi lavori da fare al tagliando..."
+                        onchange="updateDeadlineNextWorks('${dl.id}', this.value)"
+                        style="padding:6px 8px; font-size:13px; border-radius:8px; border:1px solid #cbd5e1; background:#fff; width:100%; resize:vertical;">${escapeHtml(dl.nextWorks || '')}</textarea>
+            </div>
+          ` : '';
+
           return `
-            <div class="item-card">
+            <div class="item-card ${isBad ? 'urgent-expired' : ''}">
+              ${isBad ? `<div class="urgent-banner">🚨 Scaduta — Da fare prima possibile</div>` : ''}
               <div class="item-row">
                 <div>
-                  <div class="item-title">${escapeHtml(dl.title)}</div>
-                  <div class="item-meta">
+                  <div class="item-title" style="${isBad ? 'color:#991b1b; font-weight:800;' : ''}">${escapeHtml(dl.title)}</div>
+                  <div class="item-meta" style="${isBad ? 'color:#b91c1c; font-weight:600;' : ''}">
                     ${dl.date ? 'Data: ' + new Date(dl.date).toLocaleDateString('it-IT') : ''}
                     ${dl.date && dl.km ? ' • ' : ''}
                     ${dl.km ? 'Soglia: ' + Number(dl.km).toLocaleString('it-IT') + ' km' : ''}
@@ -1908,7 +2025,9 @@ function render() {
                 </div>
                 <span class="badge badge-${st.level}">${st.text}</span>
               </div>
-              <div style="margin-top:10px; display:flex; gap:8px; justify-content:flex-end;">
+              ${nextWorksHtml}
+              <div style="margin-top:10px; display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;">
+                <button class="btn btn-secondary btn-sm" onclick="openDeadlineModal('${dl.id}')">✏️ Modifica</button>
                 <button class="btn btn-secondary btn-sm" onclick="renewDeadline('${dl.id}')">↻ Rinnova</button>
                 <button class="btn btn-danger btn-sm" onclick="deleteDeadline('${dl.id}')">Elimina</button>
               </div>
@@ -2241,15 +2360,43 @@ function saveQuickKm(e) {
 function onDeadlineTypeChange() {
   const val = document.getElementById('dl-type').value;
   document.getElementById('dl-custom-group').style.display = val === 'Altro' ? 'block' : 'none';
+  const nextWorksGroup = document.getElementById('dl-next-works-group');
+  if (nextWorksGroup) {
+    nextWorksGroup.style.display = val === 'Tagliando / Cambio Olio' ? 'block' : 'none';
+  }
 }
-function openDeadlineModal() {
+function openDeadlineModal(editId = null) {
+  const car = state.cars.find(c => c.id === state.selectedCarId);
   document.getElementById('form-deadline').reset();
-  onDeadlineTypeChange();
+  if (editId) {
+    const dl = (car.deadlines || []).find(d => d.id === editId);
+    if (!dl) return;
+    document.getElementById('modal-deadline-title').textContent = 'Modifica Scadenza';
+    document.getElementById('dl-id').value = dl.id;
+    const typeSelect = document.getElementById('dl-type');
+    if ([...typeSelect.options].some(o => o.value === dl.title)) {
+      typeSelect.value = dl.title;
+      document.getElementById('dl-custom-name').value = '';
+    } else {
+      typeSelect.value = 'Altro';
+      document.getElementById('dl-custom-name').value = dl.title || '';
+    }
+    onDeadlineTypeChange();
+    document.getElementById('dl-date').value = dl.date || '';
+    document.getElementById('dl-km').value = dl.km || '';
+    document.getElementById('dl-next-works').value = dl.nextWorks || '';
+    document.getElementById('dl-notes').value = dl.notes || '';
+  } else {
+    document.getElementById('modal-deadline-title').textContent = 'Nuova Scadenza';
+    document.getElementById('dl-id').value = '';
+    onDeadlineTypeChange();
+  }
   openModal('modal-deadline');
 }
 function saveDeadline(e) {
   e.preventDefault();
   const car = state.cars.find(c => c.id === state.selectedCarId);
+  const editId = document.getElementById('dl-id').value;
   const type = document.getElementById('dl-type').value;
   const title = type === 'Altro' ? (document.getElementById('dl-custom-name').value.trim() || 'Promemoria') : type;
   const date = document.getElementById('dl-date').value;
@@ -2257,16 +2404,36 @@ function saveDeadline(e) {
   if (!date && !kmVal) { alert('Inserisci almeno una data o un chilometraggio.'); return; }
 
   car.deadlines = car.deadlines || [];
-  car.deadlines.push({
-    id: 'dl_' + Date.now(),
+  const dlData = {
     title,
     date: date || null,
     km: kmVal ? parseInt(kmVal, 10) : null,
+    nextWorks: document.getElementById('dl-next-works').value.trim(),
     notes: document.getElementById('dl-notes').value.trim()
-  });
+  };
+
+  if (editId) {
+    const idx = car.deadlines.findIndex(d => d.id === editId);
+    if (idx > -1) {
+      car.deadlines[idx] = { ...car.deadlines[idx], ...dlData };
+    }
+  } else {
+    car.deadlines.push({
+      id: 'dl_' + Date.now(),
+      ...dlData
+    });
+  }
   persist();
   closeModal('modal-deadline');
   render();
+}
+function updateDeadlineNextWorks(dlId, val) {
+  const car = state.cars.find(c => c.id === state.selectedCarId);
+  if (!car) return;
+  const dl = (car.deadlines || []).find(d => d.id === dlId);
+  if (!dl) return;
+  dl.nextWorks = val ? val.trim() : '';
+  persist();
 }
 function renewDeadline(dlId) {
   const car = state.cars.find(c => c.id === state.selectedCarId);
