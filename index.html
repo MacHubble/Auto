@@ -1818,7 +1818,7 @@ function renderHeaderOnly() {
   if (!state.selectedCarId) {
     header.innerHTML = `
       <div>
-        <div class="header-title">Il mio Garage</div>
+        <div class="header-title">Il mio Garage <span style="font-size:12px; font-weight:700; color:var(--muted); background:#f1f5f9; padding:2px 7px; border-radius:999px; margin-left:6px; vertical-align:middle;">v18</span></div>
         <div class="header-sub">
           <span class="sync-pill sync-${state.syncStatus}" onclick="openSyncModal()">☁️ ${state.syncText}</span>
         </div>
@@ -1884,37 +1884,18 @@ function render() {
             </div>
             ${getCarSummaryBadge(car)}
           </div>
-          <div class="car-tires-bar" onclick="event.stopPropagation()">
-            <div class="car-tires-row" style="flex-wrap:wrap; align-items:center; gap:6px;">
+          ${(car.tireModel || car.tireDate || car.tireKm) ? `
+          <div class="car-tires-bar">
+            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:12.5px; color:var(--text);">
               <span style="font-size:11px; font-weight:800; color:var(--muted); text-transform:uppercase; letter-spacing:0.3px; white-space:nowrap;">🛞 PNEUMATICI</span>
-              <input type="text" class="tire-input"
-                     style="width:${Math.max(14, (car.tireModel || '').length + 2)}ch; max-width:100%; field-sizing:content;"
-                     placeholder="Marca e modello"
-                     value="${escapeHtml(car.tireModel || '')}"
-                     oninput="this.style.width = Math.max(14, this.value.length + 2) + 'ch'"
-                     onchange="updateCarTires('${car.id}', 'tireModel', this.value)">
+              <span style="font-weight:700;">${escapeHtml(car.tireModel || '—')}</span>
             </div>
-            <div class="car-tires-row" style="gap:10px; flex-wrap:wrap; align-items:center;">
-              <div style="display:inline-flex; align-items:center; gap:4px;">
-                <span style="font-size:11.5px; font-weight:600; color:var(--muted); white-space:nowrap;">montati in data:</span>
-                <input type="date" class="tire-input" style="width:auto; field-sizing:content;"
-                       title="Data montaggio gomme"
-                       value="${escapeHtml(car.tireDate || '')}"
-                       onchange="updateCarTires('${car.id}', 'tireDate', this.value)">
-              </div>
-              <div style="display:inline-flex; align-items:center; gap:4px;">
-                <span style="font-size:11.5px; font-weight:600; color:var(--muted); white-space:nowrap;">Km</span>
-                <input type="number" class="tire-input"
-                       style="width:${Math.max(6, String(car.tireKm || '').length + 3)}ch; max-width:110px; field-sizing:content;"
-                       placeholder="0"
-                       title="Km al montaggio gomme"
-                       min="0"
-                       value="${escapeHtml(car.tireKm || '')}"
-                       oninput="this.style.width = Math.max(6, this.value.length + 3) + 'ch'"
-                       onchange="updateCarTires('${car.id}', 'tireKm', this.value)">
-              </div>
+            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px; font-size:12px; color:var(--muted);">
+              ${car.tireDate ? `<span>montati in data: <b style="color:var(--text);">${new Date(car.tireDate + 'T00:00:00').toLocaleDateString('it-IT')}</b></span>` : ''}
+              ${car.tireKm ? `<span>Km <b style="color:var(--text);">${Number(car.tireKm).toLocaleString('it-IT')}</b></span>` : ''}
             </div>
           </div>
+          ` : ''}
         </div>
       `).join('');
 
@@ -1965,6 +1946,33 @@ function render() {
           </div>
         </div>
         ${renderTechSpecsPills(car)}
+        <div class="car-tires-bar" style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border);">
+          <div style="font-size:11px; font-weight:800; color:var(--muted); text-transform:uppercase; letter-spacing:0.3px; margin-bottom:2px;">🛞 Pneumatici montati</div>
+          <div class="car-tires-row" style="flex-wrap:wrap; align-items:center; gap:6px;">
+            <input type="text" class="tire-input" style="flex:1; min-width:160px;"
+                   placeholder="Marca e modello pneumatici..."
+                   value="${escapeHtml(car.tireModel || '')}"
+                   onchange="updateCarTires('${car.id}', 'tireModel', this.value)">
+          </div>
+          <div class="car-tires-row" style="gap:10px; flex-wrap:wrap; align-items:center;">
+            <div style="display:inline-flex; align-items:center; gap:5px;">
+              <span style="font-size:12px; font-weight:600; color:var(--muted); white-space:nowrap;">montati in data:</span>
+              <input type="date" class="tire-input" style="width:auto;"
+                     title="Data montaggio gomme"
+                     value="${escapeHtml(car.tireDate || '')}"
+                     onchange="updateCarTires('${car.id}', 'tireDate', this.value)">
+            </div>
+            <div style="display:inline-flex; align-items:center; gap:5px;">
+              <span style="font-size:12px; font-weight:600; color:var(--muted); white-space:nowrap;">Km</span>
+              <input type="number" class="tire-input" style="width:105px;"
+                     placeholder="0"
+                     title="Km al montaggio gomme"
+                     min="0"
+                     value="${escapeHtml(car.tireKm || '')}"
+                     onchange="updateCarTires('${car.id}', 'tireKm', this.value)">
+            </div>
+          </div>
+        </div>
         <div class="km-box">
           <div>
             <div style="font-size:11px; color:var(--muted); text-transform:uppercase; font-weight:700;">Chilometraggio</div>
